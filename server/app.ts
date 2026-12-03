@@ -36,7 +36,15 @@ async function body<S extends z.ZodType>(c: { req: { json: () => Promise<unknown
 export function createApp(repo: Repo) {
   const app = new Hono().basePath("/api");
 
-  const settings = () => LlmSettings.parse(repo.db.getSetting("llm") ?? {});
+  const storedSettings = () => LlmSettings.parse(repo.db.getSetting("llm") ?? {});
+  // OLLAMA_URL (set by the Docker setup) wins over the saved URL without overwriting it, so the
+  // same database keeps working natively (localhost) and in the container (host.docker.internal).
+  const ollamaUrlEnv = () => process.env.OLLAMA_URL?.trim() || undefined;
+  const effective = (s: LlmSettings): LlmSettings => {
+    const url = ollamaUrlEnv();
+    return url ? { ...s, ollamaUrl: url } : s;
+  };
+  const settings = () => effective(storedSettings());
   const llm = () => makeProvider(settings());
 
   app.onError((err, c) => {
@@ -48,6 +56,7 @@ export function createApp(repo: Repo) {
   });
 
   // ---------- companies ----------
+  app.get("/health", (c) => c.json({ ok: true }));
   app.get("/companies", (c) => c.json(repo.listCompanies()));
   app.patch("/companies/:id", async (c) => c.json(repo.updateCompany(c.req.param("id"), await body(c, CompanyInput.partial()))));
 
@@ -112,6 +121,7 @@ export function createApp(repo: Repo) {
     return {
       settings: s,
       anthropicKeyPresent: Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN),
+      ollamaUrlFromEnv: Boolean(ollamaUrlEnv()),
       ollamaModels,
       claudeCodeVersion: claudeCode,
     };
@@ -119,8 +129,9 @@ export function createApp(repo: Repo) {
   app.get("/settings", async (c) => c.json(await settingsResponse(settings())));
   app.put("/settings", async (c) => {
     const s = await body(c, LlmSettings);
-    repo.db.setSetting("llm", s);
-    return c.json(await settingsResponse(s));
+    // Keep the saved Ollama URL while OLLAMA_URL overrides it, so the override never gets persisted.
+    repo.db.setSetting("llm", ollamaUrlEnv() ? { ...s, ollamaUrl: storedSettings().ollamaUrl } : s);
+    return c.json(await settingsResponse(effective(s)));
   });
   app.post("/settings/test", async (c) => {
     const p = llm();

@@ -21,6 +21,32 @@ pnpm dev                              # API on :8787 + web app on http://localho
 PORT=8790 WEB_PORT=5200 pnpm dev      # if those ports are taken
 ```
 
+### Docker
+
+You only need Docker. The image includes Claude Code, so the default provider works inside the container too.
+
+```bash
+docker compose up -d --build                    # build, start, and serve http://127.0.0.1:8787
+docker compose exec pathly claude auth login    # once: open the link, sign in, paste the code back
+```
+
+Run the login in a regular terminal, since it asks you to paste the code the browser shows. It's saved in a Docker volume, so it survives restarts and rebuilds. To use a token instead, export `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in your shell before `docker compose up`. `ANTHROPIC_API_KEY` is read from `.env`, as in a native run.
+
+Your data stays in `./data`: the container mounts the same folder, so it reads and writes the same `data/pathly.db` as `pnpm dev`. Don't run both at once against it, since each one keeps the database in memory and overwrites the file on save.
+
+For the **Ollama** provider, the container reaches Ollama on your machine at `http://host.docker.internal:11434`. That comes from the `OLLAMA_URL` variable, which takes precedence over the URL saved in Settings without replacing it, so the saved `localhost` URL keeps working natively. Set `OLLAMA_URL` in your shell to point elsewhere.
+
+| To… | Run |
+|---|---|
+| See the logs | `docker compose logs -f` |
+| Stop / start | `docker compose stop` / `docker compose start` |
+| Update Pathly | `git pull && docker compose up -d --build` |
+| Update Claude Code | `docker compose build --no-cache && docker compose up -d` |
+| Check the Claude Code login | `docker compose exec pathly claude auth status` |
+| Import a spreadsheet | put the `.csv` in `data/import/`, then `docker compose stop && docker compose run --rm pathly tsx scripts/import-csv.ts data/import/tracker.csv && docker compose start` (stopped first so the running app doesn't overwrite the import) |
+
+Claude Code comes from its `stable` release channel; pin a version with `docker compose build --build-arg CLAUDE_CODE_VERSION=<version>`. To use another port, change the first number in `ports` in `compose.yaml`. `.numbers` files can't be imported from the container (that needs macOS); export them to `.csv` or run the importer natively.
+
 ### AI provider
 
 Choose one in **Settings**:
@@ -50,7 +76,7 @@ Expected columns: `Company` (or `Empresa`), `Description`, `Stage` (a free-text 
 | Layer | Tech | Where |
 |---|---|---|
 | Data model (single source of truth) | Zod | `src/shared/schema.ts` |
-| Local API | Hono on Node, bound to `127.0.0.1` | `server/app.ts` |
+| Local API | Hono on Node, bound to `127.0.0.1` (`PATHLY_HOST` to change it; the Docker image uses `0.0.0.0` and publishes the port on `127.0.0.1` only) | `server/app.ts` |
 | Storage | SQLite via sql.js (WASM, no native build) → `data/pathly.db` | `server/db.ts` |
 | AI | `LlmProvider` interface: Claude Code CLI (`--json-schema`), Claude API (`@anthropic-ai/sdk`, structured outputs + web search), Ollama (`/api/chat` with JSON Schema) | `server/llm/` |
 | Web | React, React Router, TanStack Query, Tailwind | `src/web/` |

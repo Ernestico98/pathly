@@ -112,7 +112,7 @@ function LlmSection() {
           </Field>
           <Field label="API key">
             <div className={`rounded-lg border px-3 py-2 text-sm ${q.data.anthropicKeyPresent ? "border-good/30 bg-good-soft text-good" : "border-warn/30 bg-warn-soft text-warn"}`}>
-              {q.data.anthropicKeyPresent ? "✓ ANTHROPIC_API_KEY detected" : "⚠ No ANTHROPIC_API_KEY in .env"}
+              {q.data.anthropicKeyPresent ? "✓ ANTHROPIC_API_KEY detected" : "⚠ No ANTHROPIC_API_KEY in .env or the environment"}
             </div>
           </Field>
           <label className="flex items-center gap-2 text-sm sm:col-span-2">
@@ -122,8 +122,8 @@ function LlmSection() {
         </div>
       ) : s.provider === "ollama" ? (
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Ollama URL">
-            <input className="input" value={s.ollamaUrl} onChange={(e) => set("ollamaUrl", e.target.value)} />
+          <Field label="Ollama URL" hint={q.data.ollamaUrlFromEnv ? "Set by the OLLAMA_URL environment variable" : undefined}>
+            <input className="input" value={s.ollamaUrl} disabled={q.data.ollamaUrlFromEnv} onChange={(e) => set("ollamaUrl", e.target.value)} />
           </Field>
           <Field
             label="Model"
