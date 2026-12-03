@@ -164,6 +164,17 @@ class OllamaProvider implements LlmProvider {
   }
 }
 
+/** OLLAMA_URL (set by the Docker setup), if any. It wins over the saved URL but is never persisted. */
+export function ollamaUrlFromEnv(): string | undefined {
+  return process.env.OLLAMA_URL?.trim() || undefined;
+}
+
+/** Settings as they apply to this process: the saved ones plus environment overrides. */
+export function withEnvOverrides(s: LlmSettings): LlmSettings {
+  const url = ollamaUrlFromEnv();
+  return url ? { ...s, ollamaUrl: url } : s;
+}
+
 export function makeProvider(s: LlmSettings): LlmProvider {
   if (s.provider === "claude-code") return new ClaudeCodeProvider(s);
   return s.provider === "ollama" ? new OllamaProvider(s) : new AnthropicProvider(s);

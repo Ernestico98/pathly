@@ -14,7 +14,7 @@ import { computeAnalytics } from "./analytics";
 import { exportAll, exportEntriesCsv, exportProcessesCsv, importAll } from "./exportImport";
 import { fetchPageText } from "./llm/fetchPage";
 import { claudeCodeVersion } from "./llm/claudeCode";
-import { LlmError, listOllamaModels, makeProvider } from "./llm/provider";
+import { LlmError, listOllamaModels, makeProvider, ollamaUrlFromEnv, withEnvOverrides } from "./llm/provider";
 import { companyBrief, draftEntry, jobBrief, regenerateProcessSummary } from "./llm/tasks";
 import { NotFound, type Repo } from "./repo";
 
@@ -36,15 +36,10 @@ async function body<S extends z.ZodType>(c: { req: { json: () => Promise<unknown
 export function createApp(repo: Repo) {
   const app = new Hono().basePath("/api");
 
+  // OLLAMA_URL wins over the saved URL without overwriting it, so the same database keeps working
+  // natively (localhost) and in the container (host.docker.internal).
   const storedSettings = () => LlmSettings.parse(repo.db.getSetting("llm") ?? {});
-  // OLLAMA_URL (set by the Docker setup) wins over the saved URL without overwriting it, so the
-  // same database keeps working natively (localhost) and in the container (host.docker.internal).
-  const ollamaUrlEnv = () => process.env.OLLAMA_URL?.trim() || undefined;
-  const effective = (s: LlmSettings): LlmSettings => {
-    const url = ollamaUrlEnv();
-    return url ? { ...s, ollamaUrl: url } : s;
-  };
-  const settings = () => effective(storedSettings());
+  const settings = () => withEnvOverrides(storedSettings());
   const llm = () => makeProvider(settings());
 
   app.onError((err, c) => {
@@ -121,7 +116,7 @@ export function createApp(repo: Repo) {
     return {
       settings: s,
       anthropicKeyPresent: Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN),
-      ollamaUrlFromEnv: Boolean(ollamaUrlEnv()),
+      ollamaUrlFromEnv: Boolean(ollamaUrlFromEnv()),
       ollamaModels,
       claudeCodeVersion: claudeCode,
     };
@@ -130,8 +125,8 @@ export function createApp(repo: Repo) {
   app.put("/settings", async (c) => {
     const s = await body(c, LlmSettings);
     // Keep the saved Ollama URL while OLLAMA_URL overrides it, so the override never gets persisted.
-    repo.db.setSetting("llm", ollamaUrlEnv() ? { ...s, ollamaUrl: storedSettings().ollamaUrl } : s);
-    return c.json(await settingsResponse(effective(s)));
+    repo.db.setSetting("llm", ollamaUrlFromEnv() ? { ...s, ollamaUrl: storedSettings().ollamaUrl } : s);
+    return c.json(await settingsResponse(withEnvOverrides(s)));
   });
   app.post("/settings/test", async (c) => {
     const p = llm();

@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import { classify, csvToExport, mapStatus, splitTimeline } from "../scripts/csvImport";
 import { computeAnalytics } from "./analytics";
@@ -94,5 +97,17 @@ test("OLLAMA_URL overrides the saved Ollama URL without persisting it", async ()
   } finally {
     if (prev === undefined) delete process.env.OLLAMA_URL;
     else process.env.OLLAMA_URL = prev;
+  }
+});
+
+test("a failed save surfaces the write error, not a failed ROLLBACK", { skip: process.getuid?.() === 0 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pathly-ro-"));
+  try {
+    const r = new Repo(await Db.open(path.join(dir, "pathly.db")));
+    fs.chmodSync(dir, 0o555);
+    assert.throws(() => r.createCompany({ name: "Acme" }), (e: NodeJS.ErrnoException) => e.code === "EACCES");
+  } finally {
+    fs.chmodSync(dir, 0o755);
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

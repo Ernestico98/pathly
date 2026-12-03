@@ -25,7 +25,9 @@ if (process.env.NODE_ENV === "production" && fs.existsSync("dist")) {
 }
 
 const server = serve({ fetch: root.fetch, port: PORT, hostname: HOST }, ({ port }) => {
-  console.log(`Pathly API → http://${HOST}:${port}  (db: ${DB_FILE})`);
+  // 0.0.0.0 / :: are bind-all addresses, not something to open in a browser.
+  const shown = HOST === "0.0.0.0" || HOST === "::" ? "127.0.0.1" : HOST.includes(":") ? `[${HOST}]` : HOST;
+  console.log(`Pathly → http://${shown}:${port}  (listening on ${HOST}, db: ${DB_FILE})`);
 });
 server.on("error", (err: NodeJS.ErrnoException) => {
   if (err.code === "EADDRINUSE") {

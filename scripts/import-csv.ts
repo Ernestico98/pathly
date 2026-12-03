@@ -16,7 +16,7 @@ import path from "node:path";
 import { LlmSettings } from "../src/shared/schema";
 import { Db } from "../server/db";
 import { importAll } from "../server/exportImport";
-import { makeProvider } from "../server/llm/provider";
+import { makeProvider, withEnvOverrides } from "../server/llm/provider";
 import { regenerateProcessSummary } from "../server/llm/tasks";
 import { Repo } from "../server/repo";
 import { csvToExport, decodeCsvBytes } from "./csvImport";
@@ -84,7 +84,7 @@ if (flag("--llm")) {
       console.log(`  ${j.summary ? "✓" : "✗"} ${p.id.slice(0, 8)} ${j.error ?? ""}`);
     }
   } else {
-    const s = LlmSettings.parse(db.getSetting("llm") ?? {});
+    const s = withEnvOverrides(LlmSettings.parse(db.getSetting("llm") ?? {}));
     const llm = makeProvider(s);
     console.log(`Generating summaries with ${llm.label}…`);
     for (const p of repo.listProcesses().filter((p) => p.entryCount > 0 && p.tags.includes("importado-excel"))) {

@@ -13,7 +13,7 @@ A local-first tracker for job application processes. Keep a timeline of every in
 
 ## Getting started
 
-Requires Node 24 (`nvm use`, see `.nvmrc`) and pnpm.
+Requires Node 24 (`nvm use`, see `.nvmrc`) and pnpm, or use [Docker](#docker) instead.
 
 ```bash
 pnpm install
@@ -23,18 +23,20 @@ PORT=8790 WEB_PORT=5200 pnpm dev      # if those ports are taken
 
 ### Docker
 
-You only need Docker. The image includes Claude Code, so the default provider works inside the container too.
+You only need Docker (Docker Desktop on macOS/Windows, or Docker Engine with the Compose plugin on Linux). Run these from the repo root. The image includes Claude Code, so the default provider works inside the container too.
 
 ```bash
 docker compose up -d --build                    # build, start, and serve http://127.0.0.1:8787
 docker compose exec pathly claude auth login    # once: open the link, sign in, paste the code back
 ```
 
+Then open http://127.0.0.1:8787. Claude Code is the default provider; switch to the Anthropic API or Ollama in **Settings**. Once it's built, you can also start and stop the `pathly` container from Docker Desktop.
+
 Run the login in a regular terminal, since it asks you to paste the code the browser shows. It's saved in a Docker volume, so it survives restarts and rebuilds. To use a token instead, export `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in your shell before `docker compose up`. `ANTHROPIC_API_KEY` is read from `.env`, as in a native run.
 
-Your data stays in `./data`: the container mounts the same folder, so it reads and writes the same `data/pathly.db` as `pnpm dev`. Don't run both at once against it, since each one keeps the database in memory and overwrites the file on save.
+Your data stays in `./data`: the container mounts the same folder, so it reads and writes the same `data/pathly.db` as `pnpm dev`. The container runs as UID 1000; on Linux, if your user has another UID, make `data/` writable for it. Don't run both at once against it, since each one keeps the database in memory and overwrites the file on save.
 
-For the **Ollama** provider, the container reaches Ollama on your machine at `http://host.docker.internal:11434`. That comes from the `OLLAMA_URL` variable, which takes precedence over the URL saved in Settings without replacing it, so the saved `localhost` URL keeps working natively. Set `OLLAMA_URL` in your shell to point elsewhere.
+For the **Ollama** provider, the container reaches Ollama on your machine at `http://host.docker.internal:11434`. Compose sets it through the `OLLAMA_URL` variable, which takes precedence over the URL saved in Settings without replacing it, so the saved `localhost` URL keeps working natively. To point the container elsewhere, set `PATHLY_DOCKER_OLLAMA_URL` in your shell or `.env`.
 
 | To… | Run |
 |---|---|
@@ -43,9 +45,11 @@ For the **Ollama** provider, the container reaches Ollama on your machine at `ht
 | Update Pathly | `git pull && docker compose up -d --build` |
 | Update Claude Code | `docker compose build --no-cache && docker compose up -d` |
 | Check the Claude Code login | `docker compose exec pathly claude auth status` |
-| Import a spreadsheet | put the `.csv` in `data/import/`, then `docker compose stop && docker compose run --rm pathly tsx scripts/import-csv.ts data/import/tracker.csv && docker compose start` (stopped first so the running app doesn't overwrite the import) |
+| Import a spreadsheet | `docker compose stop && docker compose run --rm pathly tsx scripts/import-csv.ts data/import/tracker.csv && docker compose start` |
 
-Claude Code comes from its `stable` release channel; pin a version with `docker compose build --build-arg CLAUDE_CODE_VERSION=<version>`. To use another port, change the first number in `ports` in `compose.yaml`. `.numbers` files can't be imported from the container (that needs macOS); export them to `.csv` or run the importer natively.
+To import, put the `.csv` in `data/import/` first (create the folder). The app is stopped during the import so it doesn't overwrite it on its next save.
+
+Claude Code comes from its `stable` release channel; pin a version with `docker compose build --build-arg CLAUDE_CODE_VERSION=<version>`. To use another port, change the first number in `ports` in `compose.yaml` (`PORT` in `.env` only applies to native runs). `.numbers` files can't be imported from the container (that needs macOS); export them to `.csv` or run the importer natively.
 
 ### AI provider
 

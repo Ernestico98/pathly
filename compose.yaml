@@ -3,13 +3,16 @@ services:
     build: .
     image: pathly
     ports:
-      - "127.0.0.1:8787:8787"   # localhost only, like a native run
+      - "127.0.0.1:8787:8787"   # localhost only, like a native run; change the first number for another port
     env_file:
       - path: .env              # ANTHROPIC_API_KEY for the "Anthropic API" provider, as in a native run
         required: false
-    environment:                # read from your shell; all optional
-      - CLAUDE_CODE_OAUTH_TOKEN # alternative to `claude auth login` (from `claude setup-token`)
-      - OLLAMA_URL=${OLLAMA_URL:-http://host.docker.internal:11434}   # Ollama running on the host
+    environment:                # these win over .env, so native-only settings there can't break the container
+      - PATHLY_HOST=0.0.0.0
+      - PORT=8787
+      - PATHLY_DB=/app/data/pathly.db
+      - CLAUDE_CODE_OAUTH_TOKEN # optional, read from your shell: alternative to `claude auth login` (`claude setup-token`)
+      - OLLAMA_URL=${PATHLY_DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}   # Ollama running on the host
     extra_hosts:
       - "host.docker.internal:host-gateway"   # needed on Linux; Docker Desktop provides it already
     volumes:
