@@ -44,12 +44,12 @@ For the **Ollama** provider, the container reaches Ollama on your machine at `ht
 | Stop / start | `docker compose stop` / `docker compose start` |
 | Update Pathly | `git pull && docker compose up -d --build` |
 | Update Claude Code | `docker compose build --no-cache && docker compose up -d` |
-| Check the Claude Code login | `docker compose exec pathly claude auth status` |
-| Import a spreadsheet | `docker compose stop && docker compose run --rm pathly tsx scripts/import-csv.ts data/import/tracker.csv && docker compose start` |
+| Check the Claude Code login | `docker compose exec pathly env -u ANTHROPIC_API_KEY claude auth status` |
+| Import a spreadsheet | `docker compose exec pathly tsx scripts/import-csv.ts data/import/tracker.csv` |
 
-To import, put the `.csv` in `data/import/` first (create the folder). The app is stopped during the import so it doesn't overwrite it on its next save.
+To import, put the `.csv` in `data/import/` first (create the folder). The importer goes through the running app, so the database stays consistent. The login check leaves out `ANTHROPIC_API_KEY` because the app does the same when it runs Claude Code: with the key, `claude` would report itself logged in.
 
-Claude Code comes from its `stable` release channel; pin a version with `docker compose build --build-arg CLAUDE_CODE_VERSION=<version>`. To use another port, change the first number in `ports` in `compose.yaml` (`PORT` in `.env` only applies to native runs). `.numbers` files can't be imported from the container (that needs macOS); export them to `.csv` or run the importer natively.
+Claude Code comes from its `stable` release channel; pin a version with `docker compose build --build-arg CLAUDE_CODE_VERSION=<version>`. To use another port, change the first number in `ports` in `compose.yaml` (`PORT` in `.env` only applies to native runs); the start-up log keeps showing the container's port, 8787. `.numbers` files can't be imported from the container (that needs macOS); export them to `.csv` or run the importer natively.
 
 ### AI provider
 
