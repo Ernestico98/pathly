@@ -9,6 +9,8 @@ import { Repo } from "./repo";
 
 const DB_FILE = path.resolve(process.env.PATHLY_DB ?? "data/pathly.db");
 const PORT = Number(process.env.PORT ?? 8787);
+// Loopback by default; the Docker image sets PATHLY_HOST=0.0.0.0 and compose publishes the port on 127.0.0.1 only.
+const HOST = process.env.PATHLY_HOST || "127.0.0.1";
 
 const db = await Db.open(DB_FILE);
 const repo = new Repo(db);
@@ -22,8 +24,10 @@ if (process.env.NODE_ENV === "production" && fs.existsSync("dist")) {
   root.get("*", serveStatic({ path: "./dist/index.html" }));
 }
 
-const server = serve({ fetch: root.fetch, port: PORT, hostname: "127.0.0.1" }, ({ port }) => {
-  console.log(`Pathly API → http://127.0.0.1:${port}  (db: ${DB_FILE})`);
+const server = serve({ fetch: root.fetch, port: PORT, hostname: HOST }, ({ port }) => {
+  // 0.0.0.0 / :: are bind-all addresses, not something to open in a browser.
+  const shown = HOST === "0.0.0.0" || HOST === "::" ? "127.0.0.1" : HOST.includes(":") ? `[${HOST}]` : HOST;
+  console.log(`Pathly → http://${shown}:${port}  (listening on ${HOST}, db: ${DB_FILE})`);
 });
 server.on("error", (err: NodeJS.ErrnoException) => {
   if (err.code === "EADDRINUSE") {

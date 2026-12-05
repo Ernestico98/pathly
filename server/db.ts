@@ -101,17 +101,19 @@ export class Db {
     }
     this.depth = 1;
     this.sql.run("BEGIN");
+    let out: T;
     try {
-      const out = fn();
+      out = fn();
       this.sql.run("COMMIT");
-      this.persist();
-      return out;
     } catch (err) {
       this.sql.run("ROLLBACK");
       throw err;
     } finally {
       this.depth = 0;
     }
+    // Outside the try: a failed write (e.g. EACCES) must surface as itself, not as a failed ROLLBACK.
+    this.persist();
+    return out;
   }
 
   private persist() {

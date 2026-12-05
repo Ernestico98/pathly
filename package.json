@@ -23,6 +23,7 @@
     "react-markdown": "^10.1.0",
     "react-router": "^8.5.1",
     "sql.js": "^1.16.0",
+    "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -35,7 +36,6 @@
     "concurrently": "^10.0.7",
     "playwright": "1.63.0",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.3.8"
   },

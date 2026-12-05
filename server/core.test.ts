@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { test } from "node:test";
 import { classify, csvToExport, mapStatus, splitTimeline } from "../scripts/csvImport";
 import { computeAnalytics } from "./analytics";
+import { createApp } from "./app";
 import { Db } from "./db";
 import { exportAll, importAll, migrateExport } from "./exportImport";
 import { Repo } from "./repo";
@@ -73,4 +77,37 @@ test("repo: entry with status change + export/import round trip", async () => {
 test("migrateExport rejects foreign and future files", () => {
   assert.throws(() => migrateExport({ app: "other" }));
   assert.throws(() => migrateExport({ app: "pathly", schemaVersion: 99 }), /newer version/);
+});
+
+test("OLLAMA_URL overrides the saved Ollama URL without persisting it", async () => {
+  const r = await repo();
+  const app = createApp(r);
+  const prev = process.env.OLLAMA_URL;
+  process.env.OLLAMA_URL = "http://127.0.0.1:1";
+  try {
+    const put = await app.request("/api/settings", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ provider: "ollama", ollamaUrl: "http://changed:11434", claudeCodePath: "/nonexistent/claude" }),
+    });
+    const res = (await put.json()) as { settings: { ollamaUrl: string }; ollamaUrlFromEnv: boolean };
+    assert.equal(res.settings.ollamaUrl, "http://127.0.0.1:1");
+    assert.equal(res.ollamaUrlFromEnv, true);
+    assert.equal((r.db.getSetting("llm") as { ollamaUrl: string }).ollamaUrl, "http://localhost:11434");
+  } finally {
+    if (prev === undefined) delete process.env.OLLAMA_URL;
+    else process.env.OLLAMA_URL = prev;
+  }
+});
+
+test("a failed save surfaces the write error, not a failed ROLLBACK", { skip: process.getuid?.() === 0 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pathly-ro-"));
+  try {
+    const r = new Repo(await Db.open(path.join(dir, "pathly.db")));
+    fs.chmodSync(dir, 0o555);
+    assert.throws(() => r.createCompany({ name: "Acme" }), (e: NodeJS.ErrnoException) => e.code === "EACCES");
+  } finally {
+    fs.chmodSync(dir, 0o755);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
